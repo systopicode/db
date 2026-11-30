@@ -299,6 +299,21 @@ final class Scope
         return isset($this->objects[$class][$key]);
     }
 
+    /**
+     * Read these tables afresh and drop every object built on results — what
+     * a commit does by itself, for the cases it cannot see: a rollback after
+     * saves inside the transaction (their results and objects describe rows
+     * that never came to be), or a statement past the unit of work.
+     *
+     * @param list<string> $tableNames
+     */
+    public function forget(array $tableNames): void
+    {
+        $this->results->invalidate($tableNames);
+        $this->objects = [];
+        $this->objectReads = [];
+    }
+
     // ---------------------------------------------------------- observers
 
     /**
