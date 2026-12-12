@@ -87,7 +87,7 @@ final class MySql implements Platform
             $lines[] = match ($c->index) {
                 Index::Unique   => '  UNIQUE KEY ' . $this->quote('uk_' . $name) . ' (' . $this->quote($name) . ')',
                 Index::Fulltext => '  FULLTEXT KEY ' . $this->quote('ft_' . $name) . ' (' . $this->quote($name) . ')',
-                Index::Plain    => '  KEY ' . $this->quote($name) . ' (' . $this->quote($name) . ')',
+                Index::Plain    => '  KEY ' . $this->quote($name) . ' (' . $this->indexColumn($name, $c) . ')',
             };
         }
 
@@ -176,7 +176,19 @@ final class MySql implements Platform
         };
         return 'ALTER TABLE ' . $this->quote($t->name)
             . ' ADD ' . $kind . ' ' . $this->quote($this->indexName($t, $column))
-            . ' (' . $this->quote($column) . ')';
+            . ' (' . $this->indexColumn($column, $c) . ')';
+    }
+
+    private function indexColumn(string $column, Column $definition): string
+    {
+        $key = $this->quote($column);
+        // A non-unique prefix keeps long utf8mb4 strings within InnoDB's
+        // 3072-byte key limit. Queries still compare the complete value.
+        if ($definition->index === Index::Plain && $definition->kind === Kind::String
+            && !$definition->enumCases && ($definition->length ?? 0) > 768) {
+            $key .= '(768)';
+        }
+        return $key;
     }
 
     public function dropIndex(string $table, string $index): string
